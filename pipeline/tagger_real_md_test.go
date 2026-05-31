@@ -27,13 +27,15 @@ import (
 // — the test logs `case sX tok i (text): TAG want=X got=Y | POS want=X got=Y
 // ...` for any miss, then fails with the aggregate counts.
 //
-// Goldens: testdata/golden/tagger_md.json (text, tag, pos),
+// Goldens: testdata/golden/attribute_ruler_md.json (tag, pos, morph),
 //
-//	testdata/golden/attribute_ruler_md.json (morph),
 //	testdata/golden/lemmatizer_md.json (lemma).
 //
+// Tag/POS are asserted against the post-AttributeRuler golden — i.e. the
+// full Bundle.Pipe output — so the raw tagger_md.json dump is not consulted.
+//
 // Regenerated via `GOSPACY_MODEL=en_core_web_md testharness/.venv/bin/python
-// testharness/dump_tagger.py` (and dump_attribute_ruler.py, dump_lemmatizer.py).
+// testharness/dump_attribute_ruler.py` (and dump_lemmatizer.py).
 //
 // SKIPped when md is not downloaded.
 func TestTagger_RealBundleMD_StrictMatch(t *testing.T) {
@@ -41,16 +43,6 @@ func TestTagger_RealBundleMD_StrictMatch(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(bundlePath, "meta.json")); err != nil {
 		t.Skipf("en_core_web_md not present: %s", bundlePath)
 	}
-
-	type taggerTok struct {
-		Text string `json:"text"`
-		Tag  string `json:"tag"`
-		POS  string `json:"pos"`
-	}
-	var taggerGold map[string][]taggerTok
-	rawTagger, err := os.ReadFile(filepath.Join("..", "testdata", "golden", "tagger_md.json"))
-	require.NoError(t, err)
-	require.NoError(t, json.Unmarshal(rawTagger, &taggerGold))
 
 	type attrTok struct {
 		Text  string `json:"text"`
@@ -90,21 +82,18 @@ func TestTagger_RealBundleMD_StrictMatch(t *testing.T) {
 
 	matchTag, matchPOS, matchMorph, matchLemma, total := 0, 0, 0, 0, 0
 	for _, c := range casesFile.Cases {
-		wantTagger := taggerGold[c.ID]
 		wantAttr := attrGold[c.ID]
 		wantLemma := lemmaGold[c.ID]
-		require.NotNilf(t, wantTagger, "tagger golden missing for %s", c.ID)
 		require.NotNilf(t, wantAttr, "attribute_ruler golden missing for %s", c.ID)
 		require.NotNilf(t, wantLemma, "lemmatizer golden missing for %s", c.ID)
 
 		d, err := b.Pipe(c.Text)
 		require.NoErrorf(t, err, "Pipe(%q)", c.Text)
-		require.Equalf(t, len(wantTagger), d.NumTokens(),
-			"case %s: %d tokens, golden has %d", c.ID, d.NumTokens(), len(wantTagger))
-		require.Equal(t, len(wantAttr), d.NumTokens())
+		require.Equalf(t, len(wantAttr), d.NumTokens(),
+			"case %s: %d tokens, golden has %d", c.ID, d.NumTokens(), len(wantAttr))
 		require.Equal(t, len(wantLemma), d.NumTokens())
 
-		for i := range wantTagger {
+		for i := range wantAttr {
 			total++
 			gotTag, _ := ss.Lookup(d.Tokens[i].Tag)
 			gotPOS, _ := ss.Lookup(d.Tokens[i].POS)
@@ -128,7 +117,7 @@ func TestTagger_RealBundleMD_StrictMatch(t *testing.T) {
 			}
 			if !(tagOK && posOK && morphOK && lemmaOK) {
 				t.Logf("case %s tok %d (%q): TAG want=%q got=%q | POS want=%q got=%q | MORPH want=%q got=%q | LEMMA want=%q got=%q",
-					c.ID, i, wantTagger[i].Text,
+					c.ID, i, wantAttr[i].Text,
 					wantAttr[i].Tag, gotTag,
 					wantAttr[i].POS, gotPOS,
 					wantAttr[i].Morph, gotMorph,

@@ -1,4 +1,4 @@
-.PHONY: help test test-blis lint fmt diff-test diff-test-ops bootstrap-ref download-assets build clean
+.PHONY: help test test-assets test-blis lint fmt diff-test diff-test-ops bootstrap-ref download-assets build clean
 
 help:
 	@echo "gospacy — make targets:"
@@ -7,6 +7,7 @@ help:
 	@echo "  diff-test         regenerate ALL golden fixtures (pipeline + ops + murmur)"
 	@echo "  diff-test-ops     regenerate ops + murmur golden fixtures only"
 	@echo "  test              go test ./... (pure-Go default)"
+	@echo "  test-assets       go test ./... but fail (not skip) if model/corpus assets are missing"
 	@echo "  test-blis         go test -tags blis ./..."
 	@echo "  lint              golangci-lint run"
 	@echo "  fmt               gofmt -s -w ."
@@ -15,6 +16,9 @@ help:
 
 test:
 	go test ./...
+
+test-assets:
+	GOSPACY_REQUIRE_ASSETS=1 go test ./...
 
 test-blis:
 	go test -tags blis ./...

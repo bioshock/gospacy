@@ -95,17 +95,6 @@ func NewNER(b BundleSource) (*NER, error) {
 	}, nil
 }
 
-// ApplyStub is a degenerate Apply used by unit tests that don't want to run
-// the full scorer: tags every token as O with EntType 0. Production callers
-// use Apply.
-func (n *NER) ApplyStub(d *doc.Doc) error {
-	for i := range d.Tokens {
-		d.Tokens[i].EntIOB = 2 // O
-		d.Tokens[i].EntType = 0
-	}
-	return nil
-}
-
 // Apply runs a greedy BILUO decode over d, given the NER tok2vec output
 // (T rows × 64 cols, already projected through the NER pipe's
 // tok2vec_chain). The NER pipe has its own non-listener Tok2Vec.v2 — the

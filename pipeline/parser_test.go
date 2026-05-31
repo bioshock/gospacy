@@ -5,9 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/bioshock/gospacy/v3/doc"
 	"github.com/bioshock/gospacy/v3/pipeline"
-	"github.com/bioshock/gospacy/v3/vocab"
 )
 
 // TestScoreState_AddsCachedFeaturesPlusBiasAndMaxout walks a tiny synthetic
@@ -68,26 +66,4 @@ func TestScoreState_PadRowOnMissingFeature(t *testing.T) {
 	pipeline.ScoreStateInternal(scores, ids, nF, cached, bias, upperW, upperB, nO, nP)
 	// unmaxed[0,0] = 7 + 13 = 20; hidden[0] = 20; scores[0] = 20.
 	require.InDelta(t, float32(20), scores[0], 1e-5)
-}
-
-// TestParser_StubApplySetsRootsAndROOTLabel — Task-8 placeholder test: until
-// Task 9 lands the real scorer, Parser.ApplyStub marks every token as root.
-// (Replaced by the real differential test in Task 15.)
-func TestParser_StubApplySetsRootsAndROOTLabel(t *testing.T) {
-	v := vocab.NewVocab()
-	rootHash := v.StringStore().Add("ROOT")
-	p := &pipeline.Parser{}
-	d := &doc.Doc{
-		Vocab: v,
-		Tokens: []doc.Token{
-			{Text: "hi"},
-			{Text: "there"},
-			{Text: "."},
-		},
-	}
-	require.NoError(t, p.ApplyStub(d, rootHash))
-	for i, tok := range d.Tokens {
-		require.Equalf(t, i, tok.Head, "tok %d head", i)
-		require.Equalf(t, rootHash, tok.Dep, "tok %d dep", i)
-	}
 }

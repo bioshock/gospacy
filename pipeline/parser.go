@@ -92,17 +92,6 @@ func NewParser(b BundleSource) (*Parser, error) {
 	}, nil
 }
 
-// ApplyStub is a degenerate Apply used by unit tests that don't want to run
-// the full scorer: marks every token as a root with dep=rootHash. Production
-// callers use Apply.
-func (p *Parser) ApplyStub(d *doc.Doc, rootHash uint64) error {
-	for i := range d.Tokens {
-		d.Tokens[i].Head = i
-		d.Tokens[i].Dep = rootHash
-	}
-	return nil
-}
-
 // Apply runs a greedy ArcEager parse over d, given the tok2vec output
 // (T rows × 96 cols, the upstream tok2vec width). Writes Token.Head /
 // Token.Dep / Token.SentStart and then deprojectivizes labels containing "||".

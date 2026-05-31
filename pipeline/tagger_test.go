@@ -1,9 +1,6 @@
 package pipeline_test
 
 import (
-	"os"
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -111,52 +108,4 @@ func TestTagger_Apply_MultipleTokens(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, nounHash, d.Tokens[0].Tag, "row 0 must tag as NOUN")
 	require.Equal(t, verbHash, d.Tokens[1].Tag, "row 1 must tag as VERB")
-}
-
-// TestTagger_RealBundle_DifferentialPenn loads the real en_core_web_sm tagger
-// pipe to verify Phase 4's bundle/buildTaggerV2 changes load the on-disk
-// weights cleanly (pipe.Skipped == false, pipe.Model != nil), then SKIPs
-// before running the differential comparison against testdata/golden/tagger.json
-// because the upstream tok2vec layer parity is deferred to Phase 4.5 per the
-// 2026-05-19 plan amendment.
-//
-// What this test asserts (the value Phase 4 ships):
-//   - the reframed buildTaggerV2 builds a tree whose walk-order matches the
-//     real tagger payload (4 nodes), so FromBytes succeeds
-//   - bundle.FromDisk tolerates the unloadable tok2vec pipe (Skipped) and
-//     keeps going to load the tagger pipe successfully
-//   - NewTagger can be constructed from the loaded pipe and tagger/cfg
-//
-// What this test does NOT yet assert (Phase 4.5):
-//   - the actual POS argmax matches Python on the 8 fixture sentences
-//     (requires the tok2vec forward pass, which depends on the missing
-//     thinc layers: LayerNorm, Dropout, IntsGetitem, ExtractFeatures,
-//     Ragged2List, MultiHashEmbed concat, HashEmbed with nI, residual+
-//     expand_window wiring)
-func TestTagger_RealBundle_DifferentialPenn(t *testing.T) {
-	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Join(filepath.Dir(file), "..")
-	modelPath := filepath.Join(root, "testdata", "models", "en_core_web_sm")
-	if _, err := os.Stat(filepath.Join(modelPath, "meta.json")); err != nil {
-		t.Skip("model not downloaded")
-	}
-
-	b, err := bundle.FromDisk(modelPath)
-	require.NoError(t, err, "bundle.FromDisk must tolerate Phase 3 stub mismatches and load tagger cleanly")
-
-	pipe, ok := b.Pipes["tagger"]
-	require.True(t, ok, "real bundle must expose a 'tagger' pipe")
-	require.Falsef(t, pipe.Skipped,
-		"tagger pipe must load cleanly with the reframed buildTaggerV2 (skipped reason: %q)",
-		pipe.SkippedReason)
-	require.NotNil(t, pipe.Model, "loaded tagger pipe must have a non-nil model")
-
-	tg, err := pipeline.NewTagger(b)
-	require.NoError(t, err, "NewTagger must accept the loaded tagger pipe")
-	require.NotNil(t, tg)
-	// Phase 4.5 (Task 13) added the end-to-end differential in
-	// TestTagger_RealBundle_ProducesPythonMatchingTags. This test retains
-	// its narrow Phase-4 assertions (pipe loads cleanly + NewTagger
-	// constructs) as a fast smoke check that the real-bundle tagger pipe
-	// is still loadable before the differential runs.
 }

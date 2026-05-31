@@ -71,4 +71,10 @@ jobs:
       # ones (small floating-point churn in metrics is expected); just confirm
       # `go test` still passes after regeneration.
       - name: go test
+        # Enforce asset presence in the one job that downloads them: if the
+        # download/regeneration above silently failed, the model- and
+        # corpus-dependent tests would otherwise all t.Skip and the job would
+        # still go green. GOSPACY_REQUIRE_ASSETS turns that into a hard failure.
+        env:
+          GOSPACY_REQUIRE_ASSETS: "1"
         run: go test ./...
