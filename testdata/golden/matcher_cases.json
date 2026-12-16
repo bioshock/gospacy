@@ -1,5 +1,5 @@
 {
-  "spacy_version": "3.8.14",
+  "spacy_version": "3.8.21",
   "model": "en_core_web_sm",
   "patterns": [
     {

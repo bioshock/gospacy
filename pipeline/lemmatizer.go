@@ -153,8 +153,9 @@ func (lm *Lemmatizer) ruleLemmatize(tok *doc.Token, d *doc.Doc) string {
 		return strings.ToLower(tok.Text)
 	}
 	s := strings.ToLower(tok.Text)
-	var forms []string
-	var oov []string
+	// Index hits outrank non-alphabetic forms; each group keeps rule order,
+	// so the first matching rule wins (spaCy 3.8.21).
+	var forms, nonAlpha, oov []string
 	for _, pair := range pc.rules {
 		old, replacement := pair[0], pair[1]
 		if !strings.HasSuffix(s, old) {
@@ -164,17 +165,15 @@ func (lm *Lemmatizer) ruleLemmatize(tok *doc.Token, d *doc.Doc) string {
 		if form == "" {
 			continue
 		}
-		if _, in := pc.indexSet[form]; in || !isAlpha(form) {
-			if _, in := pc.indexSet[form]; in {
-				forms = append([]string{form}, forms...)
-			} else {
-				forms = append(forms, form)
-			}
+		if _, in := pc.indexSet[form]; in {
+			forms = append(forms, form)
+		} else if !isAlpha(form) {
+			nonAlpha = append(nonAlpha, form)
 		} else {
 			oov = append(oov, form)
 		}
 	}
-	forms = dedupe(forms)
+	forms = dedupe(append(forms, nonAlpha...))
 	if got, ok := pc.excs[s]; ok {
 		for _, e := range got {
 			if !contains(forms, e) {

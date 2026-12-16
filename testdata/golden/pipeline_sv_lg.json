@@ -1,5 +1,5 @@
 {
-  "spacy_version": "3.8.14",
+  "spacy_version": "3.8.21",
   "model": "sv_core_news_lg",
   "language": "sv",
   "pipeline": [

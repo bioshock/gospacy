@@ -1,4 +1,4 @@
-// Package sv contains Swedish language defaults pinned to spaCy 3.8.14.
+// Package sv contains Swedish language defaults pinned to spaCy 3.8.21.
 package sv
 
 import "github.com/bioshock/gospacy/v3/tokenizer"

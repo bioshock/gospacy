@@ -106,7 +106,7 @@ json.dump(out, sys.stdout, ensure_ascii=False)
 	} else {
 		fmt.Fprintf(&b, "// Regenerate with: go run ./internal/cmd/genexceptions -lang %s\n", *lang)
 	}
-	fmt.Fprintf(&b, "// Source: spacy.lang.%s.tokenizer_exceptions @ upstream commit 0069cf99b6.\n\n", *lang)
+	fmt.Fprintf(&b, "// Source: spacy.lang.%s.tokenizer_exceptions @ upstream commit cb8edd4394.\n\n", *lang)
 	fmt.Fprintf(&b, "package %s\n\n", *lang)
 	b.WriteString("import \"github.com/bioshock/gospacy/v3/tokenizer\"\n\n")
 	fmt.Fprintf(&b, "// GeneratedExceptions holds %d %s exception entries.\n", len(keys), languageName)

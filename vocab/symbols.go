@@ -1,5 +1,5 @@
 // Package vocab — symbol IDs mirror spacy.strings.SYMBOLS_BY_STR.
-// Generated from upstream spaCy 3.8.14; do not hand-edit. Regenerate when the upstream pin moves.
+// Generated from upstream spaCy 3.8.21; do not hand-edit. Regenerate when the upstream pin moves.
 package vocab
 
 // symbolsByStr maps linguistic symbol names (POS tags, dep labels, morph features,

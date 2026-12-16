@@ -4,7 +4,7 @@ A Go port of [Explosion's spaCy](https://github.com/explosion/spaCy), inference 
 
 **Status:** Alpha. Pure-Go CPU inference supports the official spaCy 3.8.0
 English `en_core_web_{sm,md,lg}` and Swedish `sv_core_news_{sm,md,lg}`
-bundles against pinned spaCy 3.8.14. See [Limitations](#limitations) below.
+bundles against pinned spaCy 3.8.21. See [Limitations](#limitations) below.
 
 **Goal:** `go get` a Go library that loads `.spacy` model bundles trained in Python and runs the inference pipeline with no Python runtime required.
 
@@ -13,7 +13,7 @@ bundles against pinned spaCy 3.8.14. See [Limitations](#limitations) below.
 ## Quickstart
 
 ```bash
-go get github.com/bioshock/gospacy/v3@v3.8.14-port.0
+go get github.com/bioshock/gospacy/v3@v3.8.21-port.0
 ```
 
 ```go
@@ -82,7 +82,7 @@ scope — see [`NOT_YET_PORTED.md`](NOT_YET_PORTED.md).
 
 ---
 
-## Compatibility against Python spaCy 3.8.14
+## Compatibility against Python spaCy 3.8.21
 
 English was measured end-to-end on 8 fixture sentences (68 tokens) from
 `testharness/pipeline_cases.json`:
@@ -185,7 +185,7 @@ upstream-pinning model, and the project roadmap.
 ## Versioning
 
 Releases follow `vX.Y.Z-port.N` where `X.Y.Z` is the pinned upstream spaCy
-version. `v3.8.14-port.0` ports spaCy 3.8.14, first iteration of our port. See
+version. `v3.8.21-port.0` ports spaCy 3.8.21, first iteration on that version. See
 the [`UPSTREAM`](UPSTREAM) file at repo root for the pinned commit and
 [OVERVIEW §3](OVERVIEW.md#3-versioning-model) for the full model.
 

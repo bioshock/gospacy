@@ -5,7 +5,7 @@ patterns × texts. Used by matcher/matcher_real_test.go for strict
 Output: testdata/golden/matcher_cases.json with shape:
 
     {
-      "spacy_version": "3.8.14",
+      "spacy_version": "3.8.21",
       "model": "en_core_web_sm",
       "patterns": [
         {"key": "AI_PHRASE", "pattern": [{"LOWER": ...}, ...]},

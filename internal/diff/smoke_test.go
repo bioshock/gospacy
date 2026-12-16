@@ -62,6 +62,6 @@ func TestSmoke_EntitiesRoundTrip(t *testing.T) {
 func TestSmoke_SpacyVersionMatchesUpstream(t *testing.T) {
 	fx, err := LoadAttrsFixture(goldenPath(t, "sample_attrs.json"))
 	require.NoError(t, err)
-	require.Equal(t, "3.8.14", fx.SpacyVersion,
+	require.Equal(t, "3.8.21", fx.SpacyVersion,
 		"if this fails, regenerate fixtures (`make diff-test`) after updating spaCy pin")
 }

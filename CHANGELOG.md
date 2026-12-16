@@ -1,6 +1,15 @@
 # gospacy changelog
 
-## Unreleased — Swedish inference support
+## v3.8.21-port.0 (v0.3.0-alpha) — 2026-12-16 (spaCy 3.8.21 + Swedish inference)
+
+### Changed
+
+- Upstream pin moved from spaCy 3.8.14 to 3.8.21.
+
+### Fixed
+
+- Rule-based lemmatizer: the first matching rule now wins, as in spaCy 3.8.21
+  ("hoped" → "hope", not "hop").
 
 ### Added
 
@@ -20,7 +29,7 @@
 
 ### Compatibility
 
-- Swedish fixtures require exact Python spaCy 3.8.14 parity for token text and
+- Swedish fixtures require exact Python spaCy 3.8.21 parity for token text and
   offsets, Tag, POS, Morph, Lemma, Head, Dep, SentStart, EntIOB, and EntType.
 - English sm/md/lg fixture names and expected annotations are unchanged.
 - The Talbanken tokenizer differential matches 6,026/6,026 sentences (100%).

@@ -1,6 +1,6 @@
 // Package en holds language-specific tokenizer data for English.
 // Ported from upstream/spaCy/spacy/lang/en/punctuation.py at upstream commit
-// 0069cf99b60023363ba5f47404819f59c8a39b3e. Re-derive when the pin moves
+// cb8edd4394654eaa430ad217d5a6beed189e34cd. Re-derive when the pin moves
 // via the Python dump in Task 17 Step 1 of the Phase 3 plan.
 //
 // Note: Python large Unicode escapes (supplementary plane codepoints)
