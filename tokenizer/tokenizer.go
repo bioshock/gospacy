@@ -119,10 +119,12 @@ func (t *Tokenizer) ToDoc(v *vocab.Vocab, text string) *doc.Doc {
 			ws = string(runes[endRune:])
 		}
 		lex := v.Get(ft.Orth)
-		// Norm: defaults to the lexeme's Lower hash. Special-case rules may
-		// override this (e.g. clitic "n't" carries NORM:"not" so the NORM
-		// hash matches Python's strings["not"], not strings["n't"]).
-		norm := lex.Lower
+		// Norm: defaults to the lexeme's NORM (bundle lexeme_norm table, then
+		// spaCy's base norms, then lower-case; see vocab.Vocab.NormOf).
+		// Special-case rules may override this (e.g. clitic "n't" carries
+		// NORM:"not" so the NORM hash matches Python's strings["not"], not
+		// strings["n't"]).
+		norm := lex.Norm
 		if ft.NormOverride != "" {
 			norm = v.Get(ft.NormOverride).Orth
 		}
@@ -245,6 +247,10 @@ func (t *Tokenizer) tokenizeChunk(chunk string, baseIdx int, out *[]Token) {
 	if chunk == "" {
 		return
 	}
+	if t.rules.serialized {
+		t.tokenizeChunkSerialized(chunk, baseIdx, out)
+		return
+	}
 
 	// --- Phase 1: strip affixes iteratively (mirrors _split_affixes) ----------
 	type affixToken struct {
@@ -341,6 +347,119 @@ func (t *Tokenizer) tokenizeChunk(chunk string, baseIdx int, out *[]Token) {
 	for i := len(suffixes) - 1; i >= 0; i-- {
 		s := suffixes[i]
 		*out = append(*out, Token{Orth: s.orth, Idx: s.idx})
+	}
+}
+
+// tokenizeChunkSerialized is tokenizeChunk for rules loaded from a bundle's
+// tokenizer file (NewRulesFromSerialized). It is a line-by-line port of
+// spaCy's Tokenizer._tokenize for one whitespace-delimited chunk
+// (tokenizer.pyx: _try_specials_and_cache, _split_affixes, _attach_tokens),
+// so that the bundle's own patterns give the bundle's own tokenization.
+// Offsets are rune offsets throughout.
+func (t *Tokenizer) tokenizeChunkSerialized(chunk string, baseIdx int, out *[]Token) {
+	r := t.rules
+	runes := []rune(chunk)
+	emitSpecial := func(pieces []SpecialPiece, idx int) {
+		for _, p := range pieces {
+			*out = append(*out, Token{Orth: p.Orth, Idx: idx, NormOverride: p.Norm})
+			idx += len([]rune(p.Orth))
+		}
+	}
+	// _try_specials_and_cache on the whole chunk.
+	if pieces, ok := r.Special(chunk); ok {
+		emitSpecial(pieces, baseIdx)
+		return
+	}
+
+	// --- _split_affixes -------------------------------------------------------
+	// The remaining string is runes[start:end]; affixes are rune spans.
+	start, end := 0, len(runes)
+	var prefixes, suffixes []Span
+	isSpecial := func(a, b int) bool {
+		if a >= b {
+			return false
+		}
+		_, ok := r.Special(string(runes[a:b]))
+		return ok
+	}
+	lastSize := 0
+	for end > start && end-start != lastSize {
+		s := string(runes[start:end])
+		if r.IsTokenMatch(s) {
+			break
+		}
+		if isSpecial(start, end) {
+			break
+		}
+		lastSize = end - start
+		preLen := searchLen(r.prefixSearch, s)
+		if preLen > end-start {
+			preLen = end - start
+		}
+		if preLen != 0 && isSpecial(start+preLen, end) {
+			prefixes = append(prefixes, Span{start, start + preLen})
+			start += preLen
+			break
+		}
+		sufLen := searchLen(r.suffixSearch, string(runes[start+preLen:end]))
+		if sufLen != 0 && isSpecial(start, end-sufLen) {
+			suffixes = append(suffixes, Span{end - sufLen, end})
+			end -= sufLen
+			break
+		}
+		switch {
+		case preLen != 0 && sufLen != 0 && preLen+sufLen <= end-start:
+			prefixes = append(prefixes, Span{start, start + preLen})
+			suffixes = append(suffixes, Span{end - sufLen, end})
+			start += preLen
+			end -= sufLen
+		case preLen != 0:
+			prefixes = append(prefixes, Span{start, start + preLen})
+			start += preLen
+		case sufLen != 0:
+			suffixes = append(suffixes, Span{end - sufLen, end})
+			end -= sufLen
+		}
+	}
+
+	// --- _attach_tokens -------------------------------------------------------
+	push := func(a, b int) {
+		*out = append(*out, Token{Orth: string(runes[a:b]), Idx: baseIdx + a})
+	}
+	for _, p := range prefixes {
+		push(p.Start, p.End)
+	}
+	if end > start {
+		middle := string(runes[start:end])
+		if pieces, ok := r.Special(middle); ok {
+			emitSpecial(pieces, baseIdx+start)
+		} else if r.IsTokenMatch(middle) || r.IsURLMatch(middle) {
+			push(start, end)
+		} else if matches := finditer(r.infixFinditer, middle); len(matches) == 0 {
+			push(start, end)
+		} else {
+			// Offsets in matches are relative to middle.
+			pos := 0
+			for _, m := range matches {
+				if m.Start == 0 {
+					// An infix at the very start is not an infix.
+					continue
+				}
+				if m.Start != pos {
+					push(start+pos, start+m.Start)
+				}
+				if m.Start != m.End {
+					push(start+m.Start, start+m.End)
+				}
+				pos = m.End
+			}
+			if start+pos < end {
+				push(start+pos, end)
+			}
+		}
+	}
+	for i := len(suffixes) - 1; i >= 0; i-- {
+		push(suffixes[i].Start, suffixes[i].End)
 	}
 }
 

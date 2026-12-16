@@ -45,6 +45,15 @@ type Rules struct {
 	urlRe           *regexp2.Regexp
 	specials        map[string][]SpecialPiece
 	maxSpecialRunes int
+
+	// serialized is set by NewRulesFromSerialized: the patterns are the single
+	// joined expressions of a bundle's tokenizer file (prefixSearch,
+	// suffixSearch, infixFinditer; the three slices above stay empty), and the
+	// Tokenizer follows spaCy's own loop for them.
+	serialized    bool
+	prefixSearch  *regexp2.Regexp
+	suffixSearch  *regexp2.Regexp
+	infixFinditer *regexp2.Regexp
 }
 
 // NewRules compiles every pattern in in and returns the immutable Rules.
@@ -104,6 +113,14 @@ func NewRules(in RulesInput) (*Rules, error) {
 // or "" + false if nothing matches.
 // regexp2 returns rune (character) offsets, so we slice using []rune.
 func (r *Rules) FindPrefix(s string) (string, bool) {
+	if r.serialized {
+		runes := []rune(s)
+		n := searchLen(r.prefixSearch, s)
+		if n <= 0 || n > len(runes) {
+			return "", false
+		}
+		return string(runes[:n]), true
+	}
 	bestEnd := 0 // rune count
 	for _, re := range r.prefixes {
 		m, _ := re.FindStringMatch(s)
@@ -126,6 +143,13 @@ func (r *Rules) FindPrefix(s string) (string, bool) {
 func (r *Rules) FindSuffix(s string) (string, bool) {
 	runes := []rune(s)
 	runeLen := len(runes)
+	if r.serialized {
+		n := searchLen(r.suffixSearch, s)
+		if n <= 0 || n > runeLen {
+			return "", false
+		}
+		return string(runes[runeLen-n:]), true
+	}
 	bestStart := runeLen // rune index
 	for _, re := range r.suffixes {
 		m, _ := re.FindStringMatch(s)
@@ -149,6 +173,9 @@ func (r *Rules) FindSuffix(s string) (string, bool) {
 // FindInfixes returns every infix-pattern match span in s, in left-to-right
 // order. Spans from different patterns may overlap.
 func (r *Rules) FindInfixes(s string) []Span {
+	if r.serialized {
+		return finditer(r.infixFinditer, s)
+	}
 	var out []Span
 	for _, re := range r.infixes {
 		m, _ := re.FindStringMatch(s)
@@ -160,13 +187,20 @@ func (r *Rules) FindInfixes(s string) []Span {
 	return out
 }
 
-// IsTokenMatch returns true if the entire string matches token_match.
+// IsTokenMatch returns true if the entire string matches token_match. For
+// rules loaded from a bundle it follows Python's re.match instead: a match
+// anchored at the start is enough.
 // regexp2 returns rune offsets, so we compare against rune count.
 func (r *Rules) IsTokenMatch(s string) bool {
 	if r.tokenRe == nil {
 		return false
 	}
 	m, _ := r.tokenRe.FindStringMatch(s)
+	if r.serialized {
+		// re.match: anchored at the start (the compiled pattern begins with
+		// \A), any length.
+		return m != nil && m.Index == 0
+	}
 	return m != nil && m.Index == 0 && m.Length == len([]rune(s))
 }
 
@@ -177,6 +211,9 @@ func (r *Rules) IsURLMatch(s string) bool {
 		return false
 	}
 	m, _ := r.urlRe.FindStringMatch(s)
+	if r.serialized {
+		return m != nil && m.Index == 0
+	}
 	return m != nil && m.Index == 0 && m.Length == len([]rune(s))
 }
 

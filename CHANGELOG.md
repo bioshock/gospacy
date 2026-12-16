@@ -1,5 +1,35 @@
 # gospacy changelog
 
+## v3.8.21-port.1 (v0.3.1-alpha) — 2026-12-16 (NORM, POS patterns, bundle tokenizer rules)
+
+### Changed
+
+- `Token.Norm` now follows spaCy's NORM order: a tokenizer special case's
+  NORM, then the bundle's `lexeme_norm` table (`vocab/lookups.bin`), then
+  spaCy's base norm exceptions (curly quotes, dashes, the ellipsis and
+  currency signs), then the lower-cased text. Before, it was the special
+  case's NORM or the lower-cased text. Because the tok2vec embeds NORM, tags,
+  parses and entities change on text that contains an affected token. For
+  English that is British spellings and the punctuation above; the Swedish
+  models ship no `lexeme_norm` table, so for Swedish it is the punctuation and
+  currency signs only. `vocab.Lexeme` gains a `Norm` field.
+
+### Added
+
+- Attribute ruler: patterns keyed on `POS` (a plain value, `IN` or `NOT_IN`)
+  are matched instead of being skipped as unsupported. The Danish and
+  Portuguese bundles key most of their patterns this way; the English and
+  Swedish bundles have none.
+- Attribute ruler: every pattern is matched against the doc before any
+  attribute is written, as in spaCy, so one pattern's output can no longer
+  change what a later pattern matches.
+- `tokenizer.LoadRules` reads prefix, suffix, infix, token-match and URL-match
+  patterns and the special cases from a bundle's own `tokenizer` file, with
+  the Python regular expressions translated for regexp2. `bundle.FromDisk`
+  uses it for any language without compiled tables. English and Swedish keep
+  their compiled tables, and `vocab.NewVocabForLanguage` still accepts only
+  `en` and `sv`, so no new language loads yet.
+
 ## v3.8.21-port.0 (v0.3.0-alpha) — 2026-12-16 (spaCy 3.8.21 + Swedish inference)
 
 ### Changed

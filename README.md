@@ -13,7 +13,7 @@ bundles against pinned spaCy 3.8.21. See [Limitations](#limitations) below.
 ## Quickstart
 
 ```bash
-go get github.com/bioshock/gospacy/v3@v3.8.21-port.0
+go get github.com/bioshock/gospacy/v3@v3.8.21-port.1
 ```
 
 ```go
@@ -185,7 +185,7 @@ upstream-pinning model, and the project roadmap.
 ## Versioning
 
 Releases follow `vX.Y.Z-port.N` where `X.Y.Z` is the pinned upstream spaCy
-version. `v3.8.21-port.0` ports spaCy 3.8.21, first iteration on that version. See
+version. `v3.8.21-port.1` ports spaCy 3.8.21, second iteration on that version. See
 the [`UPSTREAM`](UPSTREAM) file at repo root for the pinned commit and
 [OVERVIEW §3](OVERVIEW.md#3-versioning-model) for the full model.
 

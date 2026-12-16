@@ -20,6 +20,9 @@ type Vocab struct {
 	strings  *StringStore
 	lexemes  map[uint64]*Lexeme
 	vectors  *Vectors
+	// lexemeNorms is the bundle's lexeme_norm table (orth hash → NORM string).
+	// Nil when the bundle ships none. Immutable after SetLexemeNorms.
+	lexemeNorms map[uint64]string
 }
 
 // NewVocab returns an empty English Vocab. It is equivalent to a successful
@@ -62,6 +65,8 @@ func (v *Vocab) Clone() *Vocab {
 		strings:  v.strings.Clone(),
 		lexemes:  make(map[uint64]*Lexeme, len(v.lexemes)),
 		vectors:  v.vectors,
+		// Shared by reference: the table is immutable once installed.
+		lexemeNorms: v.lexemeNorms,
 	}
 	for k, lex := range v.lexemes {
 		if lex == nil {
@@ -131,15 +136,15 @@ func (v *Vocab) SetVectors(vec *Vectors) { v.vectors = vec }
 // Always returns a non-nil pointer.
 //
 // Despite the name, Get writes: on cache miss it inserts a fresh Lexeme
-// into v.lexemes AND interns five strings (orth, prefix, suffix, shape,
-// lower) into v.strings via NewLexeme. Both maps are unsynchronized; not
+// into v.lexemes AND interns six strings (orth, prefix, suffix, shape,
+// lower, norm) into v.strings via NewLexeme. Both maps are unsynchronized; not
 // safe to call concurrently on a shared *Vocab.
 func (v *Vocab) Get(str string) *Lexeme {
 	h := v.strings.Hash(str)
 	if lex, ok := v.lexemes[h]; ok {
 		return lex
 	}
-	lex := newLexeme(v.strings, str, v.LikeNum(str))
+	lex := newLexeme(v.strings, str, v.LikeNum(str), v.NormOf(str))
 	v.lexemes[h] = lex
 	return lex
 }

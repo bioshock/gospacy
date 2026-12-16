@@ -16,6 +16,9 @@ type Lexeme struct {
 	Suffix uint64
 	Shape  uint64
 	Lower  uint64
+	// Norm is the lexeme's NORM: the bundle's lexeme_norm table, then spaCy's
+	// base norms, then Lower. See Vocab.NormOf.
+	Norm uint64
 
 	// Boolean flags.
 	IsAlpha bool
@@ -38,18 +41,21 @@ const (
 )
 
 // NewLexeme computes lexical attributes for str, interns the relevant
-// substrings into the StringStore, and returns a populated Lexeme.
+// substrings into the StringStore, and returns a populated Lexeme. Norm uses
+// the base norms only; lexemes built through a Vocab also consult the bundle's
+// lexeme_norm table.
 func NewLexeme(s *StringStore, str string) *Lexeme {
-	return newLexeme(s, str, lexflags.LikeNum(str))
+	return newLexeme(s, str, lexflags.LikeNum(str), defaultNorm(str))
 }
 
-func newLexeme(s *StringStore, str string, likeNum bool) *Lexeme {
+func newLexeme(s *StringStore, str string, likeNum bool, norm string) *Lexeme {
 	lex := &Lexeme{
 		Orth:   s.Add(str),
 		Prefix: s.Add(prefixOf(str, defaultPrefixLen)),
 		Suffix: s.Add(suffixOf(str, defaultSuffixLen)),
 		Shape:  s.Add(wordShape(str)),
 		Lower:  s.Add(strings.ToLower(str)),
+		Norm:   s.Add(norm),
 	}
 	lex.IsAlpha = isAllAlpha(str)
 	lex.IsDigit = isAllDigit(str)

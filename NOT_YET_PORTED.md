@@ -149,6 +149,12 @@ not supported.
   community contribution." Swedish is the first additional language; each
   further language still needs tokenizer/vocabulary semantics, component
   coverage, and a differential corpus.
+- **Already language-independent:** tokenizer rules can be read from the
+  bundle's own `tokenizer` file (`tokenizer.LoadRules`), `Token.Norm` uses
+  the bundle's `lexeme_norm` table, and the attribute ruler matches
+  POS-keyed patterns. What a new language still needs is its entry in
+  `vocab.NewVocabForLanguage` with its stop words and `LIKE_NUM`, any
+  language-specific component hooks, and a differential corpus.
 
 ---
 

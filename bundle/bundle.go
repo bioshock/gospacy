@@ -13,6 +13,7 @@ import (
 
 	"github.com/bioshock/gospacy/v3/config"
 	"github.com/bioshock/gospacy/v3/doc"
+	"github.com/bioshock/gospacy/v3/internal/lookups"
 	"github.com/bioshock/gospacy/v3/lang/en"
 	svlang "github.com/bioshock/gospacy/v3/lang/sv"
 	"github.com/bioshock/gospacy/v3/nn"
@@ -129,6 +130,15 @@ func FromDisk(path string) (*Bundle, error) {
 			return nil, fmt.Errorf("FromDisk: load vocab/strings.json: %w", err)
 		}
 	}
+	// Install the bundle's lexeme_norm table before any Lexeme is built, so
+	// Token.Norm follows spaCy's order: lexeme_norm, base norms, lower-case.
+	norms, err := loadLexemeNorms(filepath.Join(path, "vocab", "lookups.bin"))
+	if err != nil {
+		return nil, fmt.Errorf("FromDisk: load vocab/lookups.bin: %w", err)
+	}
+	if len(norms) > 0 {
+		v.SetLexemeNorms(norms)
+	}
 	// Load the populated vector matrix + key2row index (md / lg) or the
 	// empty-shape pair (sm). The StaticVectors layer reads from this via
 	// Attrs["vocab_vectors"]; we inject after FromBytes for each pipe below.
@@ -145,9 +155,11 @@ func FromDisk(path string) (*Bundle, error) {
 	case "sv":
 		rules, err = svlang.MakeRules()
 	default:
-		// NewVocabForLanguage currently rejects this first. Keep the switch
-		// exhaustive so tokenizer support cannot silently diverge later.
-		return nil, fmt.Errorf("FromDisk: unsupported nlp.lang %q", lang)
+		// A language with no compiled-in table takes its tokenizer rules from
+		// the bundle's own tokenizer file. NewVocabForLanguage rejects such a
+		// language first until its lexical attributes are ported, so this
+		// branch is what a new language reaches once it is added there.
+		rules, err = tokenizer.LoadRules(filepath.Join(path, "tokenizer"))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("FromDisk: build %s tokenizer rules: %w", lang, err)
@@ -286,6 +298,36 @@ func FromDisk(path string) (*Bundle, error) {
 		}
 	}
 	return b, nil
+}
+
+// loadLexemeNorms reads the lexeme_norm table from a bundle's
+// vocab/lookups.bin. It returns nil when the file or the table is absent
+// (Swedish ships an empty lookups file); a file that is present but cannot be
+// decoded is an error.
+func loadLexemeNorms(path string) (map[uint64]string, error) {
+	if _, err := os.Stat(path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	l, err := lookups.Load(path)
+	if err != nil {
+		return nil, err
+	}
+	table := l.Get("lexeme_norm")
+	if table.Len() == 0 {
+		return nil, nil
+	}
+	out := make(map[uint64]string, table.Len())
+	for key, value := range table.Data {
+		norm, ok := value.(string)
+		if !ok {
+			return nil, fmt.Errorf("lexeme_norm: value for key %d is %T, want string", key, value)
+		}
+		out[key] = norm
+	}
+	return out, nil
 }
 
 func validateBundlePath(path string) (string, error) {

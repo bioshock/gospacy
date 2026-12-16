@@ -11,9 +11,10 @@ import (
 )
 
 // arTokenSpec is one token in a pattern's pattern-list. Mirrors the
-// {ORTH/LOWER/TAG: value} dict spaCy's Matcher consumes. Supports TAG, ORTH,
-// LOWER, and DEP as either a single string (equality), a {"IN": [...]} set
-// (membership), or a {"NOT_IN": [...]} negated set; IS_SPACE as a boolean
+// {ORTH/LOWER/TAG: value} dict spaCy's Matcher consumes. Supports TAG, POS,
+// ORTH, LOWER, and DEP as either a single string (equality), a {"IN": [...]}
+// set (membership), or a {"NOT_IN": [...]} negated set (TAG, POS and DEP
+// only); IS_SPACE as a boolean
 // flag matcher (true → token's Text is all unicode whitespace).
 //
 // For each string field exactly one of <Field> (scalar) or <Field>In (set)
@@ -29,6 +30,12 @@ type arTokenSpec struct {
 	Dep      string   // empty when not constrained (matched against Token.Dep)
 	DepIn    []string
 	DepNotIn []string // negated set; "" sentinel requires Dep != 0
+	// Pos constrains Token.POS (the coarse Universal POS). Bundles whose
+	// morphologizer predicts POS use it to copy POS into TAG, e.g.
+	// {"POS": "ADJ"} → {"TAG": "ADJ"} in da/el/nb/pt/ca/es/fr.
+	Pos      string // empty when not constrained
+	PosIn    []string
+	PosNotIn []string // negated set; "" sentinel requires POS != 0
 	// IsSpace tri-state: 0 unconstrained, 1 token must be all-whitespace,
 	// -1 token must NOT be all-whitespace. Mirrors spaCy's boolean
 	// IS_SPACE Matcher flag. en_core_web_md/lg's AR patterns use both
@@ -155,6 +162,16 @@ func loadAttributeRulerPatterns(path string) ([]arPattern, error) {
 						specs[j].DepIn = in
 					} else if notIn, isNotIn := extractNotInList(v); isNotIn {
 						specs[j].DepNotIn = notIn
+					} else {
+						unsupported = true
+					}
+				case "POS":
+					if s, isStr := v.(string); isStr {
+						specs[j].Pos = s
+					} else if in, isIn := extractInList(v); isIn {
+						specs[j].PosIn = in
+					} else if notIn, isNotIn := extractNotInList(v); isNotIn {
+						specs[j].PosNotIn = notIn
 					} else {
 						unsupported = true
 					}

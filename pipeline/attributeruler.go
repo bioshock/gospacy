@@ -57,6 +57,17 @@ func NewAttributeRuler(b BundleSource) (*AttributeRuler, error) {
 			if spec.Dep != "" {
 				ss.Add(spec.Dep)
 			}
+			if spec.Pos != "" {
+				ss.Add(spec.Pos)
+			}
+			for _, s := range spec.PosIn {
+				ss.Add(s)
+			}
+			for _, s := range spec.PosNotIn {
+				if s != "" {
+					ss.Add(s)
+				}
+			}
 			for _, s := range spec.TagIn {
 				ss.Add(s)
 			}
@@ -86,20 +97,29 @@ func NewAttributeRuler(b BundleSource) (*AttributeRuler, error) {
 
 // Apply runs every pattern over the doc. Patterns are applied in registration
 // order; the LAST winning pattern's attrs survive on each token.
+//
+// Like spaCy's AttributeRuler, which runs its Matcher over the whole doc
+// before set_annotations writes anything, every pattern is matched against the
+// doc as it was when Apply was called. This matters once a key that patterns
+// also write is used for matching (POS, TAG): a later pattern must not see an
+// earlier pattern's writes.
 func (a *AttributeRuler) Apply(d *doc.Doc) error {
 	if d.NumTokens() == 0 {
 		return nil
 	}
 	ss := d.Vocab.StringStore()
-	for _, p := range a.patterns {
+	allMatches := make([][]int, len(a.patterns))
+	for i, p := range a.patterns {
 		if p.Unsupported {
 			a.warnOnce.Do(func() {
 				fmt.Fprintf(stderrSink(), "pipeline.AttributeRuler: pattern with unsupported key skipped (will not match)\n")
 			})
 			continue
 		}
-		matches := matchPattern(d, p)
-		for _, start := range matches {
+		allMatches[i] = matchPattern(d, p)
+	}
+	for i, p := range a.patterns {
+		for _, start := range allMatches[i] {
 			tokIdx := start + p.Index
 			if tokIdx < 0 || tokIdx >= d.NumTokens() {
 				continue
@@ -142,9 +162,9 @@ func (a *AttributeRuler) Apply(d *doc.Doc) error {
 }
 
 // matchPattern returns the start indices in d where pattern p matches. The
-// matcher implements TAG / ORTH / LOWER / DEP equality (scalar field),
+// matcher implements TAG / POS / ORTH / LOWER / DEP equality (scalar field),
 // set-membership ({"IN": [...]}, normalized into the *In slices by the
-// loader), negated set-membership ({"NOT_IN": [...]} for TAG / DEP),
+// loader), negated set-membership ({"NOT_IN": [...]} for TAG / POS / DEP),
 // LOWER regex matching ({"REGEX": "..."}) against strings.ToLower(Text),
 // and IS_SPACE (boolean over unicode.IsSpace of Token.Text) on consecutive
 // tokens. Unsupported keys are reported via arPattern.Unsupported and
@@ -240,6 +260,38 @@ func matchPattern(d *doc.Doc, p arPattern) []int {
 						continue
 					}
 					if h, present := ss.Get(s); present && tok.Dep == h {
+						blocked = true
+						break
+					}
+				}
+				if blocked {
+					ok = false
+					break
+				}
+			}
+			if spec.Pos != "" {
+				h, present := ss.Get(spec.Pos)
+				if !present || tok.POS != h {
+					ok = false
+					break
+				}
+			}
+			if len(spec.PosIn) > 0 && !hashInSet(ss, tok.POS, spec.PosIn) {
+				ok = false
+				break
+			}
+			if len(spec.PosNotIn) > 0 {
+				blocked := false
+				for _, s := range spec.PosNotIn {
+					if s == "" {
+						// "" sentinel: tok must have a non-zero POS hash.
+						if tok.POS == 0 {
+							blocked = true
+							break
+						}
+						continue
+					}
+					if h, present := ss.Get(s); present && tok.POS == h {
 						blocked = true
 						break
 					}
